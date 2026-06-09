@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visualisasi Nilai & Vektor Eigen</title>
+    <style>
+        /* TEMA NEOBRUTALISM */
+        @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;700&display=swap');
+
+        :root {
+            --bg-color: #f4f4f0;
+            --primary: #ffde59; /* Kuning terang */
+            --secondary: #ff90e8; /* Pink terang */
+            --accent: #00e5ff; /* Cyan */
+            --black: #111;
+            --border-width: 4px;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--black);
+            font-family: 'Space Grotesk', sans-serif;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            display: flex;
+            gap: 30px;
+            max-width: 1200px;
+            width: 100%;
+            flex-wrap: wrap;
+        }
+
+        /* Komponen Brutalist */
+        .brutal-box {
+            background: #fff;
+            border: var(--border-width) solid var(--black);
+            box-shadow: 8px 8px 0px var(--black);
+            padding: 20px;
+            border-radius: 0; /* Ujung tajam */
+        }
+
+        h1 {
+            background-color: var(--secondary);
+            display: inline-block;
+            padding: 10px 15px;
+            border: var(--border-width) solid var(--black);
+            box-shadow: 6px 6px 0px var(--black);
+            text-transform: uppercase;
+            margin-top: 0;
+            font-size: 2rem;
+        }
+
+        .panel-kiri {
+            flex: 1;
+            min-width: 300px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .panel-kanan {
+            flex: 2;
+            min-width: 400px;
+        }
+
+        /* Input Matriks */
+        .matrix-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .matrix-input {
+            width: 100%;
+            padding: 10px;
+            font-size: 1.2rem;
+            font-family: inherit;
+            font-weight: bold;
+            border: 3px solid var(--black);
+            text-align: center;
+            box-sizing: border-box;
+            background: var(--primary);
+        }
+        
+        .matrix-input:focus {
+            outline: none;
+            background: #fff;
+        }
+
+        .brutal-button {
+            width: 100%;
+            padding: 15px;
+            background: var(--accent);
+            color: var(--black);
+            font-family: inherit;
+            font-size: 1.2rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            border: var(--border-width) solid var(--black);
+            box-shadow: 6px 6px 0px var(--black);
+            cursor: pointer;
+            transition: all 0.1s ease;
+        }
+
+        .brutal-button:active {
+            transform: translate(6px, 6px);
+            box-shadow: 0px 0px 0px var(--black);
+        }
+
+        canvas {
+            width: 100%;
+            height: 500px;
+            background: #fff;
+            border: var(--border-width) solid var(--black);
+            box-shadow: 8px 8px 0px var(--black);
+            cursor: crosshair;
+        }
+
+        .info-panel {
+            background: var(--primary);
+            font-family: monospace;
+            font-size: 1.1rem;
+        }
+        
+        .badge {
+            background: var(--black);
+            color: white;
+            padding: 2px 8px;
+            font-weight: bold;
+        }
+
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="panel-kiri">
+        <div class="brutal-box">
+            <h1>Ax = λx</h1>
+            <p><strong>Transformasi Linear Matriks 2x2</strong></p>
+            <p>Masukkan nilai matriks A. Default adalah contoh dari PPT Anda.</p>
+            
+            <div class="matrix-grid">
+                <input type="number" id="m00" class="matrix-input" value="2" step="any">
+                <input type="number" id="m01" class="matrix-input" value="1" step="any">
+                <input type="number" id="m10" class="matrix-input" value="1" step="any">
+                <input type="number" id="m11" class="matrix-input" value="2" step="any">
+            </div>
+            <button class="brutal-button" onclick="updateMatrix()">Terapkan Matriks</button>
+        </div>
+
+        <div class="brutal-box info-panel" id="result-panel">
+            <h3>Hasil Kalkulasi</h3>
+            <div id="eigen-info">Menghitung...</div>
+            <hr style="border: 2px solid #000; margin: 15px 0;">
+            <div><span class="badge" style="background: blue;">Vektor x</span> (Mouse): <br><span id="vec-x">[0.00, 0.00]</span></div>
+            <br>
+            <div><span class="badge" style="background: red;">Vektor Ax</span> (Hasil): <br><span id="vec-ax">[0.00, 0.00]</span></div>
+        </div>
+    </div>
+
+    <div class="panel-kanan">
+        <canvas id="canvas"></canvas>
+        <p style="font-weight: bold; margin-top: 10px;">
+            Geser mouse Anda di dalam area putih di atas untuk melihat bagaimana vektor x (Biru) ditransformasikan menjadi vektor Ax (Merah). 
+            Garis putus-putus adalah Vektor Eigen (arah yang tetap diam).
+        </p>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    
+    // Set ukuran sebenarnya dari canvas
+    canvas.width = canvas.offsetWidth;
+    canvas.height = canvas.offsetHeight;
+    
+    let width = canvas.width;
+    let height = canvas.height;
+    const SCALE = 40; // 1 unit Cartesius = 40 pixels
+    const origin = { x: width / 2, y: height / 2 };
+
+    // Matriks A default
+    let A = [[2, 1], [1, 2]];
+    let eigenData = null;
+    let mousePos = { x: 1, y: 1 }; // Posisi default awal
+
+    // Fungsi konversi koordinat
+    function toCanvas(x, y) {
+        return { cx: origin.x + x * SCALE, cy: origin.y - y * SCALE };
+    }
+    
+    function toCartesian(cx, cy) {
+        return { x: (cx - origin.x) / SCALE, y: -(cy - origin.y) / SCALE };
+    }
+
+    // Kalkulator Eigenvalue dan Eigenvector (Matriks 2x2)
+    function calculateEigen2x2(a, b, c, d) {
+        const trace = a + d;
+        const det = (a * d) - (b * c);
+        
+        // Polinomial karakteristik: λ^2 - trace*λ + det = 0
+        const discriminant = (trace * trace) - (4 * det);
+        
+        if (discriminant < 0) {
+            return null; // Nilai eigen imajiner (Matriks rotasi murni)
+        }
+        
+        const lambda1 = (trace + Math.sqrt(discriminant)) / 2;
+        const lambda2 = (trace - Math.sqrt(discriminant)) / 2;
+        
+        function getEigenvector(lambda) {
+            // Selesaikan (A - λI)v = 0
+            if (Math.abs(b) > 1e-6) return { x: 1, y: (lambda - a) / b };
+            if (Math.abs(c) > 1e-6) return { x: (lambda - d) / c, y: 1 };
+            return { x: 1, y: 0 }; // Matriks diagonal
+        }
+        
+        const v1 = getEigenvector(lambda1);
+        const v2 = getEigenvector(lambda2);
+        
+        // Normalisasi vektor untuk gambar garis yang bagus
+        const mag1 = Math.hypot(v1.x, v1.y);
+        const mag2 = Math.hypot(v2.x, v2.y);
+        
+        return {
+            l1: lambda1, v1: { x: v1.x/mag1, y: v1.y/mag1 },
+            l2: lambda2, v2: { x: v2.x/mag2, y: v2.y/mag2 }
+        };
+    }
+
+    // Fungsi menggambar Panah (Vektor)
+    function drawArrow(x, y, color, label) {
+        const target = toCanvas(x, y);
+        
+        ctx.beginPath();
+        ctx.moveTo(origin.x, origin.y);
+        ctx.lineTo(target.cx, target.cy);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        // Kepala panah
+        const angle = Math.atan2(origin.y - target.cy, origin.x - target.cx);
+        ctx.beginPath();
+        ctx.moveTo(target.cx, target.cy);
+        ctx.lineTo(target.cx + 15 * Math.cos(angle - Math.PI / 6), target.cy + 15 * Math.sin(angle - Math.PI / 6));
+        ctx.lineTo(target.cx + 15 * Math.cos(angle + Math.PI / 6), target.cy + 15 * Math.sin(angle + Math.PI / 6));
+        ctx.lineTo(target.cx, target.cy);
+        ctx.fillStyle = color;
+        ctx.fill();
+        
+        // Teks Label
+        ctx.font = "bold 16px Space Grotesk";
+        ctx.fillStyle = color;
+        ctx.fillText(label, target.cx + 10, target.cy - 10);
+    }
+
+    // Menggambar ruang span vektor eigen
+    function drawEigenLine(vx, vy, color) {
+        ctx.beginPath();
+        const p1 = toCanvas(vx * 20, vy * 20);
+        const p2 = toCanvas(-vx * 20, -vy * 20);
+        ctx.moveTo(p1.cx, p1.cy);
+        ctx.lineTo(p2.cx, p2.cy);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 5]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+    }
+
+    // Render ulang seluruh canvas
+    function draw() {
+        ctx.clearRect(0, 0, width, height);
+        
+        // Gambar Grid
+        ctx.strokeStyle = '#e0e0e0';
+        ctx.lineWidth = 1;
+        for(let i = 0; i < width; i += SCALE) {
+            ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, height); ctx.stroke();
+        }
+        for(let i = 0; i < height; i += SCALE) {
+            ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(width, i); ctx.stroke();
+        }
+
+        // Sumbu X dan Y utama
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(0, origin.y); ctx.lineTo(width, origin.y); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(origin.x, 0); ctx.lineTo(origin.x, height); ctx.stroke();
+
+        // Gambar Ruang Eigen (Garis putus-putus hijau)
+        if (eigenData) {
+            drawEigenLine(eigenData.v1.x, eigenData.v1.y, '#00c853');
+            drawEigenLine(eigenData.v2.x, eigenData.v2.y, '#00c853');
+        }
+
+        // Hitung vektor hasil transformasi Ax
+        const ax_x = A[0][0] * mousePos.x + A[0][1] * mousePos.y;
+        const ax_y = A[1][0] * mousePos.x + A[1][1] * mousePos.y;
+
+        // Update UI Teks
+        document.getElementById('vec-x').innerText = `[${mousePos.x.toFixed(2)}, ${mousePos.y.toFixed(2)}]`;
+        document.getElementById('vec-ax').innerText = `[${ax_x.toFixed(2)}, ${ax_y.toFixed(2)}]`;
+
+        // Gambar vektor x dan Ax
+        drawArrow(mousePos.x, mousePos.y, '#2962ff', 'x');
+        drawArrow(ax_x, ax_y, '#d50000', 'Ax');
+    }
+
+    // Membaca matriks dari input dan update
+    function updateMatrix() {
+        A[0][0] = parseFloat(document.getElementById('m00').value);
+        A[0][1] = parseFloat(document.getElementById('m01').value);
+        A[1][0] = parseFloat(document.getElementById('m10').value);
+        A[1][1] = parseFloat(document.getElementById('m11').value);
+        
+        eigenData = calculateEigen2x2(A[0][0], A[0][1], A[1][0], A[1][1]);
+        
+        const infoDiv = document.getElementById('eigen-info');
+        if (eigenData) {
+            infoDiv.innerHTML = `
+                <p><strong>λ₁ = ${eigenData.l1.toFixed(2)}</strong><br>
+                v₁ = [${eigenData.v1.x.toFixed(2)}, ${eigenData.v1.y.toFixed(2)}]</p>
+                <p><strong>λ₂ = ${eigenData.l2.toFixed(2)}</strong><br>
+                v₂ = [${eigenData.v2.x.toFixed(2)}, ${eigenData.v2.y.toFixed(2)}]</p>
+            `;
+        } else {
+            infoDiv.innerHTML = `<p style="color:red;">Matriks tidak memiliki nilai eigen real (rotasi).</p>`;
+        }
+        
+        draw();
+    }
+
+    // Event listener untuk mouse di atas canvas
+    canvas.addEventListener('mousemove', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const mouseX = e.clientX - rect.left;
+        const mouseY = e.clientY - rect.top;
+        
+        // Konversi koordinat mouse ke koordinat kartesius buatan kita
+        mousePos = toCartesian(mouseX, mouseY);
+        draw();
+    });
+
+    // Sesuaikan ulang saat window di-resize
+    window.addEventListener('resize', () => {
+        canvas.width = canvas.offsetWidth;
+        canvas.height = canvas.offsetHeight;
+        width = canvas.width;
+        height = canvas.height;
+        origin.x = width / 2;
+        origin.y = height / 2;
+        draw();
+    });
+
+    // Inisialisasi pertama
+    updateMatrix();
+
+</script>
+</body>
+</html>
